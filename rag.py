@@ -5,6 +5,8 @@ import re
 import sqlite3
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
+import logging
+import socket
 
 from pypdf import PdfReader
 
@@ -59,11 +61,15 @@ def generate(key, question, sources, history=()):
                   json.dumps(payload).encode(), {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     try:
         with urlopen(req, timeout=60) as response:
-            return json.load(response)["choices"][0]["message"]["content"].strip()
+            data = json.load(response)
+        content = data.get("choices", [{}])[0].get("message", {}).get("content")
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("OpenRouter returned an empty answer. Choose another available model or retry.")
+        return content.strip()
     except HTTPError as exc:
         raise ValueError(f"OpenRouter returned HTTP {exc.code}. Check your API key, credits and model availability in OpenRouter.") from exc
-    except URLError as exc:
-        raise ValueError("Cannot reach OpenRouter. Check internet access and try again.") from exc
+    except (URLError, socket.timeout, TimeoutError) as exc:
+        raise ValueError("OpenRouter request timed out or could not connect. Retry after a minute.") from exc
 
 
 def ask(db, question, online=False, history=()):
@@ -106,5 +112,6 @@ def ask(db, question, online=False, history=()):
             else:
                 result["answer"] = "Missing or invalid citations. Review the original text below."
         except (OSError, KeyError, ValueError, TypeError, IndexError, AttributeError) as exc:
-            result["answer"] = str(exc) if isinstance(exc, ValueError) else "AI unavailable. Check OPENROUTER_API_KEY in Render Environment, model availability and service logs."
+            logging.exception("OpenRouter generation failed")
+            result["answer"] = str(exc) if isinstance(exc, ValueError) else "AI unavailable. OpenRouter returned an unexpected response. Check Render service logs for the error type."
     return result
