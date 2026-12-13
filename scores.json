@@ -1,0 +1,154 @@
+[
+  {
+    "mode": "lite",
+    "question": "What is DNS?",
+    "expected": [
+      1
+    ],
+    "found": [
+      1
+    ],
+    "precision@2": 1.0,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "lite",
+    "question": "How does TCP ensure reliable delivery?",
+    "expected": [
+      2
+    ],
+    "found": [
+      2,
+      3
+    ],
+    "precision@2": 0.5,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "lite",
+    "question": "What guarantees does UDP provide?",
+    "expected": [
+      3
+    ],
+    "found": [
+      3
+    ],
+    "precision@2": 1.0,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "lite",
+    "question": "How are website names converted to numerical addresses?",
+    "expected": [
+      1
+    ],
+    "found": [
+      1
+    ],
+    "precision@2": 1.0,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "lite",
+    "question": "Which protocol resends missing packets?",
+    "expected": [
+      2
+    ],
+    "found": [
+      2
+    ],
+    "precision@2": 1.0,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "lite",
+    "question": "Compare TCP and UDP",
+    "expected": [
+      2,
+      3
+    ],
+    "found": [
+      3,
+      2
+    ],
+    "precision@2": 1.0,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "hybrid",
+    "question": "What is DNS?",
+    "expected": [
+      1
+    ],
+    "found": [
+      1
+    ],
+    "precision@2": 1.0,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "hybrid",
+    "question": "How does TCP ensure reliable delivery?",
+    "expected": [
+      2
+    ],
+    "found": [
+      2,
+      3
+    ],
+    "precision@2": 0.5,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "hybrid",
+    "question": "What guarantees does UDP provide?",
+    "expected": [
+      3
+    ],
+    "found": [
+      3,
+      2
+    ],
+    "precision@2": 0.5,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "hybrid",
+    "question": "How are website names converted to numerical addresses?",
+    "expected": [
+      1
+    ],
+    "found": [
+      1
+    ],
+    "precision@2": 1.0,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "hybrid",
+    "question": "Which protocol resends missing packets?",
+    "expected": [
+      2
+    ],
+    "found": [
+      2,
+      3
+    ],
+    "precision@2": 0.5,
+    "recall@2": 1.0
+  },
+  {
+    "mode": "hybrid",
+    "question": "Compare TCP and UDP",
+    "expected": [
+      2,
+      3
+    ],
+    "found": [
+      3,
+      2
+    ],
+    "precision@2": 1.0,
+    "recall@2": 1.0
+  }
+]

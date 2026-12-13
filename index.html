@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PageProof Pro • Study desk</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5ee;color:#18392f;font:16px/1.55 system-ui;margin:5% auto;padding:0 20px;max-width:1000px}
+header{border-bottom:1px solid #bccbc1;padding-bottom:16px;font-weight:800;font-size:21px}
+main{display:grid;grid-template-columns:28% 1fr;gap:5%;margin-top:36px}
+h1{font:normal clamp(32px,5vw,52px) Georgia;margin:0 0 20px;letter-spacing:-1px}
+small{font-size:12px;letter-spacing:1px;font-weight:bold}
+button,input{font:inherit;cursor:pointer}button,.upload{display:inline-block;background:#205743;color:white;border:0;border-radius:10px;padding:11px 18px;cursor:pointer}
+.upload{background:#deebce;color:#18392f;margin:12px 0}form{display:flex;gap:8px;margin-bottom:14px}
+#q{width:100%;min-width:0;border:1px solid #b2c1b7;border-radius:10px;padding:12px;cursor:text}
+article{background:white;padding:18px;border-radius:14px;margin:14px 0}
+p,div{overflow-wrap:anywhere}#answer{white-space:pre-wrap;font-size:18px}div button{background:none;color:#85402b;padding:4px;font-size:13px}
+@media(max-width:680px){main{display:block}aside{margin-bottom:30px}}
+</style>
+<header>▤ &nbsp; PageProof Pro</header>
+<main><aside><small>YOUR DOCUMENTS</small><br>
+<label class="upload">＋ Add document<input hidden id="upload" type="file" accept=".txt,.md,.pdf"></label>
+<div>PDF, TXT or MD · 5 MB<br>Same filename replaces its contents.</div><div id="files"></div></aside>
+<section><h1>Ask your notes.</h1>
+<div id="turns"></div>
+<div><label><input type="checkbox" id="remember" checked> Use recent conversation</label> <button id="reset">New chat</button></div>
+<form><input id="q" required maxlength="500" placeholder="How does TCP ensure reliable delivery?" aria-label="Question"><button>Ask</button></form>
+<label><input type="checkbox" id="ai"> Generate with OpenRouter</label><br>
+<span>When enabled, your question, up to three recent turns and matching excerpts with filenames go to OpenRouter and its model provider.</span>
+<p><small id="mode"></small></p>
+<div id="warnings" style="background:#ffecc4;border-radius:10px"></div>
+<p id="answer" role="status"></p><div id="sources"></div></section></main>
+<script>
+const el=id=>document.getElementById(id)
+function add(parent,tag,text){
+ const item=document.createElement(tag)
+ item.textContent=text
+ parent.append(item)
+ return item
+}
+let memory=[]
+function clearChat(){
+ memory=[]
+ for(const id of ['turns','warnings','mode','sources','answer'])el(id).replaceChildren()
+ el('q').value=''
+}
+el('reset').onclick=clearChat
+el('remember').onchange=clearChat
+async function call(route,data={}){
+ if(route!='/ask')clearChat()
+ for(const x of document.querySelectorAll('button,input'))x.disabled=true
+ el('warnings').replaceChildren()
+ el('mode').replaceChildren()
+ el('answer').textContent='Working…'
+ el('sources').replaceChildren()
+ try{
+ const response=await fetch('/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ const result=await response.json()
+ if(result.error)throw Error(result.error)
+ el('answer').textContent=result.answer||'Try asking a question about an uploaded document.'
+ if(result.mode){
+ el('mode').textContent=result.mode
+ if(result.conflicts.length){
+ add(el('warnings'),'strong','Possible disagreement · check both sources')
+ for(const flag of result.conflicts)add(el('warnings'),'p',flag)
+ }
+ if(el('remember').checked){
+ memory.push({question:data.question,answer:result.answer})
+ memory=memory.slice(-3)
+ el('turns').replaceChildren()
+ for(const turn of memory.slice(0,-1)){
+ const line=add(el('turns'),'details','')
+ add(line,'summary',turn.question)
+ add(line,'p',turn.answer)
+ }
+ add(el('turns'),'strong',data.question)
+ el('q').value=''
+ }
+ }
+ if(result.files){
+ el('files').replaceChildren()
+ if(!result.files.length)el('answer').textContent='Start with demo.pdf from the project folder.'
+ for(const [name,n] of result.files){
+ const row=add(el('files'),'p',name+' · '+n+' chunks ')
+ add(row,'button','Remove').onclick=()=>{if(confirm('Remove '+name+'?'))call('remove',{name})}
+ }}
+ for(const s of result.sources||[]){
+ const card=add(el('sources'),'article','')
+ add(card,'strong','['+s.id+'] '+s.file+' · p. '+s.page)
+ if(s.via)add(card,'div',s.via+' · reranker score '+s.score)
+ add(card,'p',s.text)
+ }
+ }catch(error){el('answer').textContent=error.message}
+ finally{for(const x of document.querySelectorAll('button,input'))x.disabled=false}
+}
+el('upload').onchange=e=>{
+ const f=e.target.files[0]
+ if(!f)return
+ e.target.value=''
+ if(f.size>5000000){el('answer').textContent='Choose a file under 5 MB.';return}
+ const reader=new FileReader()
+ reader.onload=()=>call('upload',{name:f.name,data:reader.result.split(',')[1]})
+ reader.readAsDataURL(f)
+}
+document.querySelector('form').onsubmit=e=>{
+ e.preventDefault()
+ call('ask',{question:el('q').value,online:el('ai').checked,history:memory})
+}
+call('list')
+</script>

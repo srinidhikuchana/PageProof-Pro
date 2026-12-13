@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: pageproof
+    runtime: python
+    plan: free
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: gunicorn hosted:application --bind 0.0.0.0:$PORT --timeout 90
+    healthCheckPath: /health
+    envVars:
+      - key: RAG_MODE
+        value: lite
+      - key: APP_PASSWORD
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
