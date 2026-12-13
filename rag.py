@@ -4,6 +4,7 @@ import os
 import re
 import sqlite3
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 
 from pypdf import PdfReader
 
@@ -56,8 +57,13 @@ def generate(key, question, sources, history=()):
     ]}
     req = Request("https://openrouter.ai/api/v1/chat/completions",
                   json.dumps(payload).encode(), {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-    with urlopen(req, timeout=45) as response:
-        return json.load(response)["choices"][0]["message"]["content"].strip()
+    try:
+        with urlopen(req, timeout=60) as response:
+            return json.load(response)["choices"][0]["message"]["content"].strip()
+    except HTTPError as exc:
+        raise ValueError(f"OpenRouter returned HTTP {exc.code}. Check your API key, credits and model availability in OpenRouter.") from exc
+    except URLError as exc:
+        raise ValueError("Cannot reach OpenRouter. Check internet access and try again.") from exc
 
 
 def ask(db, question, online=False, history=()):
@@ -67,6 +73,7 @@ def ask(db, question, online=False, history=()):
     query = question.strip()
     if history and (re.match(r"^(and |why\??$|explain more|what about|give examples)", query, re.I) or re.search(r"\b(it|its|that|they|this|those|them)\b", query, re.I)):
         query += " " + history[-1]["question"][:180]
+    overview = bool(re.search(r"\b(what is (this|the) (document|pdf|file) about|summari[sz]e (this|the) (document|pdf|file)|overview of (this|the) (document|pdf|file))\b", question, re.I))
     mode = "BM25"
     if os.getenv("RAG_MODE", "lite").lower() == "hybrid":
         from hybrid import retrieve
@@ -78,10 +85,16 @@ def ask(db, question, online=False, history=()):
         mode = "Hybrid · Chroma + BM25 · cross-encoder"
     else:
         sources = search(db, query)
+    if overview:
+        # Sample across the whole document so generic words do not select only a signature page.
+        rows = db.execute("SELECT file,page,body FROM notes ORDER BY file,page,rowid").fetchall()
+        selected = rows if len(rows) <= 5 else [rows[round(i*(len(rows)-1)/4)] for i in range(5)]
+        sources = [dict(id=i,file=f,page=p,text=t) for i,(f,p,t) in enumerate(selected,1)]
+        mode += " · document overview"
     result = dict(mode=mode, conflicts=conflicts(sources), sources=sources, answer="No matching passages. Try a keyword from your notes.")
     if not sources:
         return result
-    result["answer"] = "Local search • Review the matching passages below."
+    result["answer"] = "These are representative passages from the document. Enable OpenRouter to generate an overview with citations." if overview else "Local search • Review the matching passages below."
     if online:
         try:
             answer = generate(os.environ["OPENROUTER_API_KEY"], question, sources, history)
@@ -92,6 +105,6 @@ def ask(db, question, online=False, history=()):
                 result["answer"] = answer
             else:
                 result["answer"] = "Missing or invalid citations. Review the original text below."
-        except (OSError, KeyError, ValueError, TypeError, IndexError, AttributeError):
-            result["answer"] = "AI unavailable. Check your key or retry later. Local results below."
+        except (OSError, KeyError, ValueError, TypeError, IndexError, AttributeError) as exc:
+            result["answer"] = str(exc) if isinstance(exc, ValueError) else "AI unavailable. Check OPENROUTER_API_KEY in Render Environment, model availability and service logs."
     return result
